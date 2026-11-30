@@ -107,6 +107,26 @@ pub fn capability_value(mime_types: &[String]) -> Value {
     serde_json::json!({ "mimeTypes": list })
 }
 
+// ───────────────────────────── visibility ──────────────────────────────
+
+/// The `_meta.ui.visibility` entry that lets the model see and call a tool.
+pub const VISIBILITY_MODEL: &str = "model";
+
+/// True when a tool's `_meta` limits it to the app: `ui.visibility` is an
+/// array without `"model"`. An absent `visibility` means
+/// `["model", "app"]`, so only an explicit list hides a tool from the
+/// model.
+pub fn tool_is_app_only(meta: Option<&Value>) -> bool {
+    meta.and_then(|m| m.get("ui"))
+        .and_then(|u| u.get("visibility"))
+        .and_then(Value::as_array)
+        .is_some_and(|list| {
+            !list
+                .iter()
+                .any(|entry| entry.as_str() == Some(VISIBILITY_MODEL))
+        })
+}
+
 // ───────────────────────────── resourceUri ─────────────────────────────
 
 /// Read a tool's `_meta.ui.resourceUri`, accepting the deprecated flat
@@ -427,6 +447,27 @@ mod tests {
         assert_eq!(UI_URI_SCHEME, "ui://");
         assert!(is_ui_uri("ui://srv/widget"));
         assert!(!is_ui_uri("https://srv/widget"));
+    }
+
+    #[test]
+    fn only_an_explicit_visibility_without_model_is_app_only() {
+        assert!(!tool_is_app_only(None));
+        assert!(!tool_is_app_only(Some(&json!({}))));
+        assert!(!tool_is_app_only(Some(
+            &json!({ "ui": { "resourceUri": "ui://a" } })
+        )));
+        assert!(!tool_is_app_only(Some(
+            &json!({ "ui": { "visibility": ["model", "app"] } })
+        )));
+        assert!(!tool_is_app_only(Some(
+            &json!({ "ui": { "visibility": ["model"] } })
+        )));
+        assert!(tool_is_app_only(Some(
+            &json!({ "ui": { "visibility": ["app"] } })
+        )));
+        assert!(tool_is_app_only(Some(
+            &json!({ "ui": { "visibility": [] } })
+        )));
     }
 
     #[test]

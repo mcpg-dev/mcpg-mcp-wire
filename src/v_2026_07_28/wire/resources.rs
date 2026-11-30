@@ -409,14 +409,11 @@ mod tests {
     fn resource_read_params_round_trip() {
         let p = ResourceReadParams {
             uri: "mcpg://x".to_owned(),
-            meta: Some(json!({ "io.modelcontextprotocol/traceparent": "00-a-b-01" })),
+            meta: Some(json!({ "traceparent": "00-a-b-01" })),
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["uri"], "mcpg://x");
-        assert_eq!(
-            v["_meta"]["io.modelcontextprotocol/traceparent"],
-            "00-a-b-01"
-        );
+        assert_eq!(v["_meta"]["traceparent"], "00-a-b-01");
     }
 
     #[test]

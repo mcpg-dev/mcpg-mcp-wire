@@ -43,6 +43,10 @@ pub const IMPLEMENTED_EXTENSIONS: &[ImplementedExtension] = &[
         id: crate::v_2026_07_28::extensions::events::wire::EXTENSION_ID,
         revisions: &[],
     },
+    ImplementedExtension {
+        id: crate::shared::apps::EXTENSION_ID,
+        revisions: &[],
+    },
 ];
 
 /// The revision a peer declares in an extension's settings.
@@ -162,6 +166,7 @@ mod tests {
                 "io.modelcontextprotocol/skills",
                 "io.modelcontextprotocol/tasks",
                 "io.modelcontextprotocol/events",
+                "io.modelcontextprotocol/ui",
             ]
         );
         for extension in IMPLEMENTED_EXTENSIONS {

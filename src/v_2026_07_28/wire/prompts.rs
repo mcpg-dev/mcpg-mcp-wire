@@ -294,17 +294,14 @@ mod tests {
                     .into_iter()
                     .collect(),
             ),
-            meta: Some(json!({ "io.modelcontextprotocol/traceparent": "00-x-y-01" })),
+            meta: Some(json!({ "traceparent": "00-x-y-01" })),
             request_state: None,
             input_responses: None,
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["name"], "code_review");
         assert_eq!(v["arguments"]["pr_url"], "https://example.com/pr/1");
-        assert_eq!(
-            v["_meta"]["io.modelcontextprotocol/traceparent"],
-            "00-x-y-01"
-        );
+        assert_eq!(v["_meta"]["traceparent"], "00-x-y-01");
     }
 
     #[test]

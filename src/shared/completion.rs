@@ -99,7 +99,7 @@ mod tests {
             "ref": { "type": "ref/resource", "uri": "file:///{path}" },
             "argument": { "name": "path", "value": "src/" },
             "context": { "arguments": { "region": "us-west1" } },
-            "_meta": { "io.modelcontextprotocol/traceparent": "00-x-y-01" }
+            "_meta": { "traceparent": "00-x-y-01" }
         });
         let params: CompletionCompleteParams = serde_json::from_value(v).unwrap();
         assert_eq!(params.reference.ref_type, "ref/resource");

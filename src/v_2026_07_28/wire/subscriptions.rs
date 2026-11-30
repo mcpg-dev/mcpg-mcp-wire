@@ -520,7 +520,7 @@ mod tests {
                 SubscriptionTarget::EventsListChanged,
             ],
             meta: Some(json!({
-                "io.modelcontextprotocol/traceparent": "00-x-y-01"
+                "traceparent": "00-x-y-01"
             })),
         };
         let v = serde_json::to_value(&params).unwrap();
@@ -533,7 +533,7 @@ mod tests {
                     "resourceSubscriptions": ["mcpg://overview"],
                     "taskIds": ["task-42"]
                 },
-                "_meta": { "io.modelcontextprotocol/traceparent": "00-x-y-01" }
+                "_meta": { "traceparent": "00-x-y-01" }
             })
         );
         let back: SubscriptionsListenParams = serde_json::from_value(v).unwrap();

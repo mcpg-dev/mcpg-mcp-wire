@@ -1,7 +1,9 @@
 //! SEP-2596 feature-lifecycle deprecation advertisements + usage metering.
 //!
 //! The `2026-07-28` revision marks Roots, Sampling, and Logging
-//! Deprecated (SEP-2577) under the SEP-2596 feature-lifecycle policy
+//! Deprecated (SEP-2577), and OAuth 2.0 Dynamic Client Registration
+//! Deprecated in favour of Client ID Metadata Documents, under the
+//! SEP-2596 feature-lifecycle policy
 //! (Active → Deprecated → Removed, ≥12-month window). The lifecycle
 //! policy itself does not define a *wire* advertisement shape — the
 //! canonical signal is the `@deprecated` JSDoc tag in `schema.ts` plus
@@ -26,6 +28,9 @@ pub const DEPRECATIONS_META_KEY: &str = "dev.mcpg/deprecations";
 pub const FEATURE_ROOTS: &str = "roots";
 pub const FEATURE_SAMPLING: &str = "sampling";
 pub const FEATURE_LOGGING: &str = "logging";
+/// OAuth 2.0 Dynamic Client Registration (RFC 7591), deprecated in
+/// `2026-07-28` in favour of Client ID Metadata Documents.
+pub const FEATURE_DYNAMIC_CLIENT_REGISTRATION: &str = "dynamic_client_registration";
 
 /// Meter one use of a deprecated feature. `feature`
 /// is one of the `FEATURE_*` constants. Emits

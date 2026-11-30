@@ -293,13 +293,15 @@ mod tests {
             request_state: "s".to_owned(),
             input_requests: requests,
             instructions: Some("Please complete the sampling".to_owned()),
-            meta: Some(json!({ "io.modelcontextprotocol/traceparent": "00-x-y-01" })),
+            meta: Some(json!({
+                "traceparent": "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01"
+            })),
         };
         let v = serde_json::to_value(&result).unwrap();
         assert_eq!(v["instructions"], "Please complete the sampling");
         assert_eq!(
-            v["_meta"]["io.modelcontextprotocol/traceparent"],
-            "00-x-y-01"
+            v["_meta"]["traceparent"],
+            "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01"
         );
     }
 

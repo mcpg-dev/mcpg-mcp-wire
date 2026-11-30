@@ -493,11 +493,35 @@ fn collect_promotions(
 /// constraints the transport places on them, or `None` when they keep
 /// every one: each value is a non-empty HTTP token, unique among them
 /// regardless of case, on a `string`, `integer` or `boolean` property
-/// reached through `properties` only. A client drops a definition whose
-/// annotations break a constraint.
+/// reached through `properties` only. An annotation anywhere else (under
+/// `items`, `oneOf` / `anyOf` / `allOf` / `not`, `if` / `then` / `else`,
+/// `$defs`, or on the root) is a violation too. A client drops a definition
+/// whose annotations break a constraint.
 pub fn x_mcp_header_violation(input_schema: &Value) -> Option<String> {
+    if input_schema.get(X_MCP_HEADER_KEYWORD).is_some() {
+        return Some(format!(
+            "the schema root carries {X_MCP_HEADER_KEYWORD}; only a property may"
+        ));
+    }
     let mut seen_lower = std::collections::HashSet::new();
     annotation_violation(input_schema, "", &mut seen_lower)
+}
+
+/// Keywords whose values are instance data, not subschemas: an
+/// `x-mcp-header` key inside them is not an annotation.
+const DATA_KEYWORDS: &[&str] = &["default", "examples", "const", "enum"];
+
+/// Whether `value`, a subschema or a collection of them, carries an
+/// `x-mcp-header` key anywhere below it.
+fn carries_annotation(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => map.iter().any(|(key, child)| {
+            key == X_MCP_HEADER_KEYWORD
+                || (!DATA_KEYWORDS.contains(&key.as_str()) && carries_annotation(child))
+        }),
+        Value::Array(items) => items.iter().any(carries_annotation),
+        _ => false,
+    }
 }
 
 fn annotation_violation(
@@ -505,7 +529,23 @@ fn annotation_violation(
     path: &str,
     seen_lower: &mut std::collections::HashSet<String>,
 ) -> Option<String> {
-    let properties = schema.get("properties").and_then(Value::as_object)?;
+    let map = schema.as_object()?;
+    for (keyword, child) in map {
+        if keyword == "properties"
+            || keyword == X_MCP_HEADER_KEYWORD
+            || DATA_KEYWORDS.contains(&keyword.as_str())
+        {
+            continue;
+        }
+        if carries_annotation(child) {
+            let at = if path.is_empty() { "<root>" } else { path };
+            return Some(format!(
+                "`{at}`: {X_MCP_HEADER_KEYWORD} under `{keyword}` is not statically reachable \
+                 through `properties`"
+            ));
+        }
+    }
+    let properties = map.get("properties").and_then(Value::as_object)?;
     for (prop_name, prop_schema) in properties {
         let at = if path.is_empty() {
             prop_name.clone()
@@ -747,6 +787,36 @@ mod tests {
         ] {
             assert!(x_mcp_header_violation(&bad).is_some(), "{bad}");
         }
+    }
+
+    #[test]
+    fn x_mcp_header_off_the_properties_chain_is_a_violation() {
+        for bad in [
+            serde_json::json!({ "properties": { "list": { "type": "array",
+                "items": { "type": "string", "x-mcp-header": "Item" } } } }),
+            serde_json::json!({ "oneOf": [
+                { "properties": { "a": { "type": "string", "x-mcp-header": "A" } } }
+            ] }),
+            serde_json::json!({ "properties": { "o": { "anyOf": [
+                { "type": "object", "properties": { "a": { "type": "string", "x-mcp-header": "A" } } }
+            ] } } }),
+            serde_json::json!({ "allOf": [{ "type": "string", "x-mcp-header": "A" }] }),
+            serde_json::json!({ "not": { "x-mcp-header": "A" } }),
+            serde_json::json!({ "if": { "properties": { "a": { "type": "string", "x-mcp-header": "A" } } } }),
+            serde_json::json!({ "$defs": { "r": { "type": "string", "x-mcp-header": "R" } },
+                "properties": { "a": { "$ref": "#/$defs/r" } } }),
+            serde_json::json!({ "type": "string", "x-mcp-header": "Root" }),
+        ] {
+            let violation = x_mcp_header_violation(&bad);
+            assert!(violation.is_some(), "{bad}");
+        }
+        let data_only = serde_json::json!({
+            "properties": {
+                "a": { "type": "object", "default": { "x-mcp-header": "not an annotation" } },
+                "b": { "type": "string", "x-mcp-header": "B" }
+            }
+        });
+        assert_eq!(x_mcp_header_violation(&data_only), None);
     }
 
     #[test]

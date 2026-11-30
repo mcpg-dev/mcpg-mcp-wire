@@ -158,6 +158,10 @@ pub struct ServerCapabilities {
         skip_serializing_if = "Option::is_none"
     )]
     pub completions: Option<CompletionCapability>,
+    /// Log-message notifications. A server that emits
+    /// `notifications/message` must declare it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logging: Option<LoggingCapability>,
     /// MCP Events (experimental) at the top-level key the events drafts
     /// and ChatGPT read. The same extension may also be advertised under
     /// `extensions["io.modelcontextprotocol/events"]`, where other drafts
@@ -217,6 +221,12 @@ pub struct ResourcesCapability {
 /// presence = supported.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CompletionCapability {}
+
+/// Log-message advertisement: the server may send
+/// `notifications/message` to a request that sets a log level. No
+/// sub-flags; presence = supported.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LoggingCapability {}
 
 /// SEP-2549 cache advertisement marker.
 ///
@@ -294,7 +304,7 @@ mod tests {
                     "io.modelcontextprotocol/tasks": {}
                 }
             },
-            "_meta": { "io.modelcontextprotocol/traceparent": "00-deadbeef-cafef00d-01" }
+            "_meta": { "traceparent": "00-deadbeef-cafef00d-01" }
         });
         let params: DiscoverParams = serde_json::from_value(v).unwrap();
         let ci = params.client_info.as_ref().expect("clientInfo present");
@@ -333,6 +343,7 @@ mod tests {
                 cache: Some(CacheCapability {}),
             }),
             completions: Some(CompletionCapability {}),
+            logging: Some(LoggingCapability {}),
             events: None,
             extensions: None,
         };
@@ -367,6 +378,7 @@ mod tests {
         // the plural `completions` key.
         assert!(v["capabilities"]["completions"].is_object());
         assert!(v["capabilities"].get("completion").is_none());
+        assert_eq!(v["capabilities"]["logging"], json!({}));
         assert!(v["capabilities"].get("events").is_none());
         assert!(v["capabilities"].get("extensions").is_none());
         assert_eq!(v["instructions"], "Welcome to MCPG.");

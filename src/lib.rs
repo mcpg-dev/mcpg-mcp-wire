@@ -64,7 +64,9 @@ pub use shared::resources::{
 };
 pub use shared::server_requests::{
     DEFAULT_SAMPLING_MAX_TOKENS, ElicitationCreateParams, SamplingCreateMessageParams,
-    SamplingIncludeContext, SamplingMessage, SamplingMessageContent, ServerJsonRpcRequest,
+    SamplingIncludeContext, SamplingMessage, SamplingMessageContent, SamplingMessageContents,
+    SamplingRole, SamplingToolChoice, SamplingToolChoiceMode, ServerJsonRpcRequest,
+    sampling_tool_problem,
 };
 pub use shared::tasks::{Task, TaskStatus};
 pub use shared::tools::{ToolCallParams, ToolCallResult};

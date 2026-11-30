@@ -48,8 +48,13 @@ pub const META_KEY_CLIENT_INFO: &str = "io.modelcontextprotocol/clientInfo";
 /// SEP-2575 per-request client capability advertisement.
 pub const META_KEY_CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 
-/// W3C trace-parent header propagation key.
-pub const META_KEY_TRACEPARENT: &str = "io.modelcontextprotocol/traceparent";
+/// W3C trace-parent propagation key. The OpenTelemetry keys
+/// (`traceparent`, `tracestate`, `baggage`) are unprefixed.
+pub const META_KEY_TRACEPARENT: &str = "traceparent";
+
+/// Per-response server identity (`{name, version, …}`), on every result's
+/// `_meta`.
+pub const META_KEY_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 
 /// Progress-token key — the value the server should echo on
 /// `notifications/progress` events.
@@ -156,7 +161,8 @@ mod tests {
             META_KEY_CLIENT_CAPABILITIES,
             "io.modelcontextprotocol/clientCapabilities"
         );
-        assert_eq!(META_KEY_TRACEPARENT, "io.modelcontextprotocol/traceparent");
+        assert_eq!(META_KEY_TRACEPARENT, "traceparent");
+        assert_eq!(META_KEY_SERVER_INFO, "io.modelcontextprotocol/serverInfo");
         assert_eq!(
             META_KEY_PROGRESS_TOKEN,
             "io.modelcontextprotocol/progressToken"

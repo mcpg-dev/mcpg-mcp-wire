@@ -43,8 +43,7 @@ pub struct Icon {
     pub theme: Option<String>,
 }
 
-/// Embedded resource block, used in tool results, prompt messages, and
-/// sampling messages.
+/// Embedded resource block, used in tool results and prompt messages.
 ///
 /// Per the MCP schema the embedded `resource` is
 /// `TextResourceContents | BlobResourceContents` — i.e. **exactly one

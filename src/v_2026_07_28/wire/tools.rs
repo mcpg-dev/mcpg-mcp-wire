@@ -66,9 +66,7 @@ pub struct ToolsListParams {
     /// to the client.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
-    /// `_meta` — typically carries
-    /// `io.modelcontextprotocol/cacheToken` on revalidating
-    /// requests.
+    /// `_meta` — the per-request protocol fields and any vendor keys.
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Value>,
 }
@@ -293,16 +291,16 @@ mod tests {
     }
 
     #[test]
-    fn tools_list_params_with_cursor_and_cache_token_meta() {
+    fn tools_list_params_with_cursor_and_meta() {
         let params = ToolsListParams {
             cursor: Some("page-2".to_owned()),
             meta: Some(json!({
-                "io.modelcontextprotocol/cacheToken": "etag-xyz"
+                "com.example/trace": "t-1"
             })),
         };
         let v = serde_json::to_value(&params).unwrap();
         assert_eq!(v["cursor"], "page-2");
-        assert_eq!(v["_meta"]["io.modelcontextprotocol/cacheToken"], "etag-xyz");
+        assert_eq!(v["_meta"]["com.example/trace"], "t-1");
     }
 
     #[test]
@@ -399,14 +397,14 @@ mod tests {
         let p = ToolCallParams {
             name: "search".to_owned(),
             arguments: Some(json!({ "q": "hello" })),
-            meta: Some(json!({ "io.modelcontextprotocol/progressToken": "p1" })),
+            meta: Some(json!({ "progressToken": "p1" })),
             request_state: None,
             input_responses: None,
         };
         let v = serde_json::to_value(&p).unwrap();
         assert_eq!(v["name"], "search");
         assert_eq!(v["arguments"]["q"], "hello");
-        assert_eq!(v["_meta"]["io.modelcontextprotocol/progressToken"], "p1");
+        assert_eq!(v["_meta"]["progressToken"], "p1");
         let back: ToolCallParams = serde_json::from_value(v).unwrap();
         assert_eq!(back.name, "search");
     }

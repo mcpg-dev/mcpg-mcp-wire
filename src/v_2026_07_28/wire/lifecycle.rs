@@ -10,9 +10,8 @@
 //!   optional `instructions` string. It is a `CacheableResult`
 //!   (SEP-2549/2322): required `resultType` + `ttlMs` +
 //!   `cacheScope`. Resource subscriptions are established over
-//!   `subscriptions/listen` (SEP-2575); `roots`, `sampling`, and
-//!   `logging` are deprecated per SEP-2577 (12-month grace runway)
-//!   and absent from this file.
+//!   `subscriptions/listen` (SEP-2575). The server declares no
+//!   `logging` capability.
 //! - **Extensions.** SEP-2133 extensions are the typed `extensions`
 //!   maps on both `ClientCapabilities` and `ServerCapabilities`;
 //!   keys are reverse-DNS strings (`io.modelcontextprotocol/...`
@@ -158,10 +157,6 @@ pub struct ServerCapabilities {
         skip_serializing_if = "Option::is_none"
     )]
     pub completions: Option<CompletionCapability>,
-    /// Log-message notifications. A server that emits
-    /// `notifications/message` must declare it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logging: Option<LoggingCapability>,
     /// MCP Events (experimental) at the top-level key the events drafts
     /// and ChatGPT read. The same extension may also be advertised under
     /// `extensions["io.modelcontextprotocol/events"]`, where other drafts
@@ -222,12 +217,6 @@ pub struct ResourcesCapability {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct CompletionCapability {}
 
-/// Log-message advertisement: the server may send
-/// `notifications/message` to a request that sets a log level. No
-/// sub-flags; presence = supported.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct LoggingCapability {}
-
 /// SEP-2549 cache advertisement marker.
 ///
 /// Today this is intentionally empty — *presence* of the field on a
@@ -244,7 +233,7 @@ pub struct CacheCapability {}
 /// Client-side capabilities as `server/discover` params carry them.
 ///
 /// Only the SEP-2133 `extensions` map is typed here; the gateway reads
-/// the `roots` / `sampling` / `elicitation` declarations of a request
+/// the `elicitation` declaration of a request
 /// through [`crate::shared::client_capabilities::ClientCapabilities`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -343,7 +332,6 @@ mod tests {
                 cache: Some(CacheCapability {}),
             }),
             completions: Some(CompletionCapability {}),
-            logging: Some(LoggingCapability {}),
             events: None,
             extensions: None,
         };
@@ -378,7 +366,6 @@ mod tests {
         // the plural `completions` key.
         assert!(v["capabilities"]["completions"].is_object());
         assert!(v["capabilities"].get("completion").is_none());
-        assert_eq!(v["capabilities"]["logging"], json!({}));
         assert!(v["capabilities"].get("events").is_none());
         assert!(v["capabilities"].get("extensions").is_none());
         assert_eq!(v["instructions"], "Welcome to MCPG.");

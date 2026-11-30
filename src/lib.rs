@@ -4,8 +4,7 @@
 //! them, so the two share one set of frame definitions:
 //!
 //! - [`shared`] — protocol primitives (JSON-RPC envelope, content
-//!   blocks, error codes, `_meta` rules, apps / caching / deprecation
-//!   surfaces, and the request / result shapes the gateway runtime
+//!   blocks, error codes, `_meta` rules, apps / caching surfaces, and the request / result shapes the gateway runtime
 //!   builds).
 //! - [`descriptors`] — the tool / prompt / resource descriptor shapes
 //!   of a backend catalog.
@@ -34,8 +33,7 @@ pub mod v_2026_07_28;
 
 pub use shared::PROTOCOL_VERSION_HEADER;
 pub use shared::client_capabilities::{
-    CapabilityFlag, ClientCapabilities, ClientElicitationCapability, ClientRootsCapability,
-    ClientSamplingCapability,
+    CapabilityFlag, ClientCapabilities, ClientElicitationCapability,
 };
 pub use shared::completion::{
     CompletionArgument, CompletionCompleteParams, CompletionContext, CompletionReference,
@@ -62,12 +60,7 @@ pub use shared::resources::{
     BlobResourceContents, ResourceContents, ResourceReadParams, ResourceReadResult,
     ResourceTemplate, ResourceTextContents,
 };
-pub use shared::server_requests::{
-    DEFAULT_SAMPLING_MAX_TOKENS, ElicitationCreateParams, SamplingCreateMessageParams,
-    SamplingIncludeContext, SamplingMessage, SamplingMessageContent, SamplingMessageContents,
-    SamplingRole, SamplingToolChoice, SamplingToolChoiceMode, ServerJsonRpcRequest,
-    sampling_tool_problem,
-};
+pub use shared::server_requests::{ElicitationCreateParams, ServerJsonRpcRequest};
 pub use shared::tasks::{Task, TaskStatus};
 pub use shared::tools::{ToolCallParams, ToolCallResult};
 pub use v_2026_07_28::wire::SUPPORTED_PROTOCOL_VERSION;

@@ -30,7 +30,7 @@
 //! ## The one nuance that bites the typed-`_meta` code
 //!
 //! Every other SEP-2133 extension keys its `_meta` entry by the full
-//! reverse-DNS namespace (`io.modelcontextprotocol/cacheToken`). MCP
+//! reverse-DNS namespace (`io.modelcontextprotocol/subscriptionId`). MCP
 //! Apps breaks the convention: its key is the bare string **`ui`**. So
 //! none of MCPG's `io.modelcontextprotocol/*`-keyed `_meta` machinery
 //! captures it — everything here keys on the literal `"ui"`.
@@ -129,13 +129,44 @@ pub fn tool_is_app_only(meta: Option<&Value>) -> bool {
 
 // ───────────────────────────── resourceUri ─────────────────────────────
 
+/// The flat `_meta` key the MCP Apps spec still lists as a deprecated
+/// alias of `ui.resourceUri`. Read on input; never emitted.
+const DEPRECATED_RESOURCE_URI_KEY: &str = "ui/resourceUri";
+
 /// Read a tool's `_meta.ui.resourceUri`, accepting the deprecated flat
 /// alias `_meta["ui/resourceUri"]` as a fallback.
 pub fn tool_resource_uri(meta: &Value) -> Option<&str> {
     meta.get("ui")
         .and_then(|u| u.get("resourceUri"))
         .and_then(Value::as_str)
-        .or_else(|| meta.get("ui/resourceUri").and_then(Value::as_str))
+        .or_else(|| {
+            meta.get(DEPRECATED_RESOURCE_URI_KEY)
+                .and_then(Value::as_str)
+        })
+}
+
+/// Move a tool's deprecated flat `_meta["ui/resourceUri"]` into the
+/// nested `ui.resourceUri` form. A nested value already present wins;
+/// the flat key is dropped either way. No-op when the flat key is
+/// absent or `ui` is not an object.
+pub fn normalize_tool_resource_uri(meta: &mut Value) {
+    let Value::Object(obj) = meta else {
+        return;
+    };
+    if !obj.contains_key(DEPRECATED_RESOURCE_URI_KEY)
+        || obj.get("ui").is_some_and(|ui| !ui.is_object())
+    {
+        return;
+    }
+    let Some(Value::String(uri)) = obj.remove(DEPRECATED_RESOURCE_URI_KEY) else {
+        return;
+    };
+    let ui = obj.entry("ui").or_insert_with(|| Value::Object(Map::new()));
+    if let Value::Object(ui_obj) = ui {
+        ui_obj
+            .entry("resourceUri".to_owned())
+            .or_insert(Value::String(uri));
+    }
 }
 
 /// Rewrite a tool's `_meta.ui.resourceUri` through `map`, normalizing
@@ -159,9 +190,7 @@ pub fn rewrite_tool_resource_uri(meta: &mut Value, map: impl Fn(&str) -> Option<
     let Value::Object(obj) = meta else {
         return;
     };
-    // Normalize: the canonical home is `ui.resourceUri`; drop the
-    // deprecated flat alias if present.
-    obj.remove("ui/resourceUri");
+    obj.remove(DEPRECATED_RESOURCE_URI_KEY);
     let ui = obj.entry("ui").or_insert_with(|| Value::Object(Map::new()));
     if let Value::Object(ui_obj) = ui {
         ui_obj.insert("resourceUri".to_owned(), Value::from(rewritten));
@@ -726,6 +755,32 @@ mod tests {
         let mut meta2 = json!({ "ui": { "resourceUri": "ui://srv/x" } });
         rewrite_tool_resource_uri(&mut meta2, |_| None);
         assert_eq!(meta2["ui"]["resourceUri"], "ui://srv/x");
+    }
+
+    #[test]
+    fn normalize_moves_the_flat_alias_into_ui() {
+        let mut meta = json!({ "ui/resourceUri": "ui://srv/x", "other": 1 });
+        normalize_tool_resource_uri(&mut meta);
+        assert_eq!(
+            meta,
+            json!({ "ui": { "resourceUri": "ui://srv/x" }, "other": 1 })
+        );
+
+        // The nested value wins; the flat key is dropped.
+        let mut meta = json!({
+            "ui": { "resourceUri": "ui://srv/nested", "prefersBorder": true },
+            "ui/resourceUri": "ui://srv/flat"
+        });
+        normalize_tool_resource_uri(&mut meta);
+        assert_eq!(
+            meta,
+            json!({ "ui": { "resourceUri": "ui://srv/nested", "prefersBorder": true } })
+        );
+
+        // Nothing to move: unchanged.
+        let mut meta = json!({ "ui": { "resourceUri": "ui://srv/x" } });
+        normalize_tool_resource_uri(&mut meta);
+        assert_eq!(meta, json!({ "ui": { "resourceUri": "ui://srv/x" } }));
     }
 
     #[test]

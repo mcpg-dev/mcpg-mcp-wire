@@ -13,7 +13,7 @@
 //!     "requestState": "<opaque encoded blob or handle>",
 //!     "inputRequests": {
 //!       "<correlation-token>": {
-//!         "method": "elicitation/create" | "sampling/createMessage" | "roots/list",
+//!         "method": "elicitation/create",
 //!         "params": { ... }
 //!       },
 //!       ...
@@ -47,8 +47,8 @@
 //!   request/response bodies: no server-held stream, no client-sent
 //!   JSON-RPC response.
 //! - **Several input requests at once.** `inputRequests` is a map, so
-//!   the server can ask for several things at once (e.g., an
-//!   elicitation AND a sampling) and the client answers each by its
+//!   the server can ask for several things at once (e.g., two
+//!   elicitations) and the client answers each by its
 //!   correlation token.
 //! - **Server-opaque state.** Pipeline state rides in
 //!   `requestState`, a server-chosen encoding (encrypted inline
@@ -146,23 +146,6 @@ pub enum InputRequest {
         /// The `elicitation/create` params object.
         params: Value,
     },
-    /// `sampling/createMessage` — server asks the client to run an
-    /// LLM completion.
-    #[serde(rename = "sampling/createMessage")]
-    Sampling {
-        /// The `sampling/createMessage` params object.
-        params: Value,
-    },
-    /// `roots/list` — server asks the client for its declared roots.
-    /// SEP-2577 deprecates roots with a 12-month sunset; servers
-    /// SHOULD avoid emitting this after the runway ends.
-    #[serde(rename = "roots/list")]
-    Roots {
-        /// Typically `{}` (no params); kept as `Value` for
-        /// forwards-compat with future per-request hints.
-        #[serde(default)]
-        params: Value,
-    },
 }
 
 // ---------------------------------------------------------------------------
@@ -174,7 +157,7 @@ pub enum InputRequest {
 /// token the server emitted in `InputRequiredResult.inputRequests`;
 /// the value is either the answer payload (`Ok`) or an explicit
 /// `Err` envelope when the client could not fulfil the request
-/// (e.g., user declined an elicitation, sampling model errored).
+/// (e.g., user declined an elicitation).
 #[derive(Debug, Clone, Default)]
 pub struct InputResponses {
     pub entries: BTreeMap<String, InputResponseValue>,
@@ -280,25 +263,22 @@ mod tests {
     fn input_required_result_with_instructions_and_meta() {
         let mut requests = BTreeMap::new();
         requests.insert(
-            "samp-1".to_owned(),
-            InputRequest::Sampling {
-                params: json!({
-                    "messages": [{"role":"user", "content":"hi"}],
-                    "maxTokens": 100
-                }),
+            "elic-2".to_owned(),
+            InputRequest::Elicitation {
+                params: json!({ "mode": "form", "message": "name?" }),
             },
         );
         let result = InputRequiredResult {
             result_type: RESULT_TYPE_INPUT_REQUIRED.to_owned(),
             request_state: "s".to_owned(),
             input_requests: requests,
-            instructions: Some("Please complete the sampling".to_owned()),
+            instructions: Some("Please complete the form".to_owned()),
             meta: Some(json!({
                 "traceparent": "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01"
             })),
         };
         let v = serde_json::to_value(&result).unwrap();
-        assert_eq!(v["instructions"], "Please complete the sampling");
+        assert_eq!(v["instructions"], "Please complete the form");
         assert_eq!(
             v["_meta"]["traceparent"],
             "00-0af7651916cd43dd8448eb211c80319c-00f067aa0ba902b7-01"
@@ -306,25 +286,10 @@ mod tests {
     }
 
     #[test]
-    fn input_request_round_trips_all_three_variants() {
-        for (variant_json, expected_method) in [
-            (
-                json!({ "method": "elicitation/create", "params": { "mode": "form" } }),
-                "elicitation/create",
-            ),
-            (
-                json!({ "method": "sampling/createMessage", "params": { "maxTokens": 4096 } }),
-                "sampling/createMessage",
-            ),
-            (
-                json!({ "method": "roots/list", "params": {} }),
-                "roots/list",
-            ),
-        ] {
-            let parsed: InputRequest = serde_json::from_value(variant_json.clone()).unwrap();
-            let back = serde_json::to_value(&parsed).unwrap();
-            assert_eq!(back["method"], expected_method);
-        }
+    fn input_request_round_trips() {
+        let wire = json!({ "method": "elicitation/create", "params": { "mode": "form" } });
+        let parsed: InputRequest = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&parsed).unwrap(), wire);
     }
 
     #[test]
@@ -387,7 +352,10 @@ mod tests {
     #[test]
     fn input_required_result_new_constructor_stamps_result_type() {
         let mut requests = BTreeMap::new();
-        requests.insert("k".to_owned(), InputRequest::Roots { params: json!({}) });
+        requests.insert(
+            "k".to_owned(),
+            InputRequest::Elicitation { params: json!({}) },
+        );
         let r = InputRequiredResult::new("blob".to_owned(), requests);
         assert_eq!(r.result_type, RESULT_TYPE_INPUT_REQUIRED);
     }

@@ -1,22 +1,18 @@
 //! Client capability declarations, as a request carries them in
 //! `_meta.io.modelcontextprotocol/clientCapabilities` (SEP-2575).
 //!
-//! The gateway reads them to decide which input requests a suspended
-//! pipeline may put to the client (`sampling`, `elicitation`,
-//! `roots`) and which extensions the client opted into (`extensions`,
-//! for example the tasks extension).
+//! The gateway reads them to decide whether a suspended pipeline may put
+//! an `elicitation/create` to the client and which extensions the client
+//! opted into (`extensions`, for example the tasks extension). A `roots`
+//! or `sampling` declaration is accepted and ignored.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Client-declared capability flags. A pipeline step that requires
-/// sampling fails when the client did not declare `sampling: {}`.
+/// elicitation fails when the client did not declare `elicitation: {}`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ClientCapabilities {
-    #[serde(default)]
-    pub roots: Option<ClientRootsCapability>,
-    #[serde(default)]
-    pub sampling: Option<ClientSamplingCapability>,
     #[serde(default)]
     pub elicitation: Option<ClientElicitationCapability>,
     #[serde(default)]
@@ -30,29 +26,6 @@ pub struct ClientCapabilities {
 /// Presence marker of a capability sub-flag: `{}`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CapabilityFlag {}
-
-/// `capabilities.roots` declaration from the client.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ClientRootsCapability {
-    /// The `listChanged` flag as the client declares it.
-    #[serde(
-        default,
-        rename = "listChanged",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub list_changed: Option<bool>,
-}
-
-/// `capabilities.sampling` declaration from the client.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ClientSamplingCapability {
-    /// Client accepts tool-enabled `sampling/createMessage` requests.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tools: Option<CapabilityFlag>,
-    /// Client accepts `includeContext` on sampling requests.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub context: Option<CapabilityFlag>,
-}
 
 /// `capabilities.elicitation` declaration from the client.
 ///
@@ -75,33 +48,6 @@ impl ClientCapabilities {
             self.extensions.as_ref(),
             extension_id,
         )
-    }
-
-    /// Check if the client supports sampling with tools.
-    /// Per spec: client must declare `{ sampling: { tools: {} } }`.
-    pub fn supports_sampling_tools(&self) -> bool {
-        self.sampling
-            .as_ref()
-            .and_then(|s| s.tools.as_ref())
-            .is_some()
-    }
-
-    /// Check if the client supports sampling context inclusion.
-    pub fn supports_sampling_context(&self) -> bool {
-        self.sampling
-            .as_ref()
-            .and_then(|s| s.context.as_ref())
-            .is_some()
-    }
-
-    /// Client supports sampling at all (advertised `sampling: {...}`).
-    pub fn supports_sampling(&self) -> bool {
-        self.sampling.is_some()
-    }
-
-    /// Client supports roots (advertised `roots: {...}`).
-    pub fn supports_roots(&self) -> bool {
-        self.roots.is_some()
     }
 
     /// Client supports elicitation at all (advertised
@@ -175,27 +121,16 @@ mod tests {
     }
 
     #[test]
-    fn sampling_sub_flags_are_read() {
-        let caps = caps(json!({ "sampling": { "tools": {} } }));
-        assert!(caps.supports_sampling());
-        assert!(caps.supports_sampling_tools());
-        assert!(!caps.supports_sampling_context());
-
-        let bare = super::ClientCapabilities::default();
-        assert!(!bare.supports_sampling());
-        assert!(!bare.supports_sampling_tools());
-    }
-
-    #[test]
-    fn roots_is_read() {
-        let caps = caps(json!({ "roots": { "listChanged": true } }));
-        assert!(caps.supports_roots());
-
-        let bare_roots = super::ClientCapabilities {
-            roots: Some(ClientRootsCapability::default()),
-            ..Default::default()
-        };
-        assert!(bare_roots.supports_roots());
+    fn roots_and_sampling_declarations_are_accepted_and_ignored() {
+        let caps = caps(json!({
+            "roots": { "listChanged": true },
+            "sampling": { "tools": {}, "context": {} },
+            "elicitation": {}
+        }));
+        assert!(caps.supports_elicitation());
+        let v = serde_json::to_value(&caps).unwrap();
+        assert!(v.get("roots").is_none(), "{v}");
+        assert!(v.get("sampling").is_none(), "{v}");
     }
 
     #[test]
@@ -240,18 +175,12 @@ mod tests {
     #[test]
     fn serialized_shape_is_stable() {
         let caps = super::ClientCapabilities {
-            sampling: Some(ClientSamplingCapability {
-                tools: Some(CapabilityFlag {}),
-                context: None,
-            }),
             elicitation: Some(ClientElicitationCapability::default()),
             ..Default::default()
         };
         assert_eq!(
             serde_json::to_value(&caps).unwrap(),
             json!({
-                "roots": null,
-                "sampling": { "tools": {} },
                 "elicitation": {},
                 "experimental": null
             })

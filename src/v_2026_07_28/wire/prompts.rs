@@ -134,7 +134,7 @@ pub struct PromptGetParams {
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<Value>,
     /// SEP-2322 MRTR resumption — a prompt whose backend pipeline
-    /// suspends for elicitation / sampling / roots returns an
+    /// suspends for elicitation returns an
     /// `InputRequiredResult`; the client re-issues `prompts/get`
     /// echoing the `requestState` blob alongside `inputResponses`.
     /// Top-level params fields per the spec, mirroring

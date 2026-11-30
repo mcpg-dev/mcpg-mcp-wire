@@ -24,13 +24,15 @@
 //! undefined `io.modelcontextprotocol/somethingPrivileged` or a
 //! squatted `com.mcp.tools/...` — while still letting a compliant
 //! client carry the real SEP-defined keys (the SEP-2575 identity
-//! triple, W3C trace context, progress/log/cache hints). Legitimate
+//! triple, the log-level floor, the subscription id). Legitimate
 //! third-party namespaces such as `com.example.mcp/*` are not reserved
 //! and pass unconditionally.
 //!
 //! Spec-defined bare keys (`progressToken`, `traceparent`,
-//! `tracestate`) carry no prefix (no second label), so they are never
-//! reserved and remain allowed.
+//! `tracestate`, `baggage`) carry no prefix (no second label), so they
+//! are never reserved and remain allowed. A prefixed spelling of one
+//! of them (`io.modelcontextprotocol/progressToken`) is not a
+//! spec-defined key and is rejected like any other squatted key.
 
 use serde_json::Value;
 
@@ -47,20 +49,10 @@ const KNOWN_RESERVED_KEYS: &[&str] = &[
     "io.modelcontextprotocol/protocolVersion",
     "io.modelcontextprotocol/clientInfo",
     "io.modelcontextprotocol/clientCapabilities",
-    // SEP-414 W3C/OTel trace context.
-    "io.modelcontextprotocol/traceparent",
-    "io.modelcontextprotocol/tracestate",
-    // Per-request hints.
-    "io.modelcontextprotocol/progressToken",
+    // Per-request log-level floor.
     "io.modelcontextprotocol/logLevel",
-    "io.modelcontextprotocol/cacheToken",
-    "io.modelcontextprotocol/related-task",
-    "io.modelcontextprotocol/idempotencyKey",
-    "io.modelcontextprotocol/preserveContext",
     // SEP-2575 subscriptions/listen correlation.
     "io.modelcontextprotocol/subscriptionId",
-    // Tasks extension (SEP-2663) model-immediate-response hint.
-    "io.modelcontextprotocol/model-immediate-response",
 ];
 
 /// Whether a `_meta` key's prefix is reserved for MCP use.
@@ -264,11 +256,30 @@ mod tests {
             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
             "io.modelcontextprotocol/clientInfo": { "name": "c", "version": "1" },
             "io.modelcontextprotocol/clientCapabilities": {},
-            "io.modelcontextprotocol/traceparent": "00-a-b-01",
-            "io.modelcontextprotocol/progressToken": "p",
-            "io.modelcontextprotocol/logLevel": "info"
+            "io.modelcontextprotocol/logLevel": "info",
+            "io.modelcontextprotocol/subscriptionId": "s1"
         }))
         .unwrap();
+    }
+
+    /// The spec defines `progressToken` and the trace-context keys bare;
+    /// a prefixed spelling, and the keys no current spec or official
+    /// extension defines, are refused.
+    #[test]
+    fn rejects_prefixed_spellings_of_bare_keys_and_undefined_keys() {
+        for key in [
+            "io.modelcontextprotocol/progressToken",
+            "io.modelcontextprotocol/traceparent",
+            "io.modelcontextprotocol/tracestate",
+            "io.modelcontextprotocol/cacheToken",
+            "io.modelcontextprotocol/related-task",
+            "io.modelcontextprotocol/idempotencyKey",
+            "io.modelcontextprotocol/preserveContext",
+            "io.modelcontextprotocol/model-immediate-response",
+        ] {
+            let err = validate_meta_keys(&json!({ key: "x" })).unwrap_err();
+            assert!(err.message().contains("reserved"), "{key}");
+        }
     }
 
     /// MRTR answers are top-level `requestState` / `inputResponses`

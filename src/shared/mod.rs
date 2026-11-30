@@ -20,8 +20,6 @@
 //!   (prompt-argument / resource-template autocomplete).
 //! - [`content`] — content blocks (text / image / audio / embedded
 //!   resource / resource link).
-//! - [`deprecation`] — SEP-2596 feature-lifecycle deprecation
-//!   advertisements + usage metering.
 //! - [`extension_revision`] — the extension revisions this build
 //!   implements, and whether a peer's declared revision is one of them.
 //! - [`messages`] — the parsed [`messages::ProtocolMessage`] and the
@@ -32,7 +30,7 @@
 //! - [`prompts`], [`resources`], [`tools`] — the `prompts/get`,
 //!   `resources/read` and `tools/call` shapes the runtime builds.
 //! - [`routing`] — params extraction for the method router.
-//! - [`server_requests`] — the elicitation / sampling / roots requests
+//! - [`server_requests`] — the elicitation request
 //!   a suspended pipeline puts to the client.
 //! - [`skills`] — SEP-2640 Skills extension: `skills/list`, `skills/get`
 //!   and `resources/directory/read` wire types.
@@ -44,7 +42,6 @@ pub mod canonical;
 pub mod client_capabilities;
 pub mod completion;
 pub mod content;
-pub mod deprecation;
 pub mod error;
 pub mod extension_revision;
 pub mod id_validation;
